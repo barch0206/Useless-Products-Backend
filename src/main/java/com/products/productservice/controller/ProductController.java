@@ -43,6 +43,29 @@ public class ProductController {
         return mapToResponse(products);
     }
 
+    @GetMapping("/health")
+    public ResponseEntity<String> healthCheck() {
+        return ResponseEntity.ok("OK - Service is running");
+    }
+
+    @GetMapping("/products/exhibit")
+    public ResponseEntity<ProductResponseDto> exhibitProduct() {
+        Product product = randomProductService.getSingleRandomProduct();
+        
+        if (product == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        ProductResponseDto response = new ProductResponseDto(
+            product.getId(), 
+            product.getProductName(), 
+            product.getDescription(), 
+            product.getImagePath()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
     // Helper method - TODO: Rename it to 'mapToProductListResponse' later
     private ResponseEntity<RandomProductsResponseDto> mapToResponse(List<Product> products) {
         List<ProductResponseDto> items = products.stream()
