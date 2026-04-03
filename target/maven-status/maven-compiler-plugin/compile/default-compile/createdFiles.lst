@@ -1,3 +1,4 @@
+com/products/productservice/service/SearchProductService.class
 com/products/productservice/controller/GlobalExceptionHandler.class
 com/products/productservice/repository/ProductRepository.class
 com/products/productservice/model/ProductResponseDto.class
