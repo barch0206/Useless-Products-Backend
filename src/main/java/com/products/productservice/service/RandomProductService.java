@@ -28,5 +28,10 @@ public class RandomProductService {
     int idToExclude = (excludeId != null) ? excludeId : -1;
     
     return productRepository.findRandomProducts(total, idToExclude);
-}
+    }
+
+    public Product getSingleRandomProduct() {
+        List<Product> products = productRepository.findRandomProducts(1, -1);
+        return products.isEmpty() ? null : products.get(0);
+    }
 }
