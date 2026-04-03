@@ -2,6 +2,7 @@
 /workspaces/Useless-Products-Backend/src/main/java/com/products/productservice/service/RandomProductService.java
 /workspaces/Useless-Products-Backend/src/main/java/com/products/productservice/controller/GlobalExceptionHandler.java
 /workspaces/Useless-Products-Backend/src/main/java/com/products/productservice/controller/ProductController.java
+/workspaces/Useless-Products-Backend/src/main/java/com/products/productservice/service/SearchProductService.java
 /workspaces/Useless-Products-Backend/src/main/java/com/products/productservice/ProductApplication.java
 /workspaces/Useless-Products-Backend/src/main/java/com/products/productservice/model/ProductResponseDto.java
 /workspaces/Useless-Products-Backend/src/main/java/com/products/productservice/model/RandomProductsResponseDto.java
