@@ -8,6 +8,8 @@ get random 8-10 api fetch randomness idea:
 [
     Set<Long> randomIds = new HashSet<>(); while (randomIds.size() < 10) { long id = random(minId, maxId); if (!excludeSet.contains(id)) { randomIds.add(id); } }
 ]
+add search api
+
 add error handling
 add logging
 add health checks, metrics

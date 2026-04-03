@@ -1,1 +1,8 @@
+com/products/productservice/controller/GlobalExceptionHandler.class
+com/products/productservice/repository/ProductRepository.class
+com/products/productservice/model/ProductResponseDto.class
+com/products/productservice/model/Product.class
+com/products/productservice/model/RandomProductsResponseDto.class
+com/products/productservice/service/RandomProductService.class
+com/products/productservice/controller/ProductController.class
 com/products/productservice/ProductApplication.class
