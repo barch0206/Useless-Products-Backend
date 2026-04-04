@@ -21,13 +21,16 @@ public class RandomProductService {
     }
 
     public List<Product> getRandomProducts(int total, Integer excludeId) {
-    if (total <= 0) return new ArrayList<>();
-    
-    // If excludeId is null, we pass a value that won't exist (like -1) 
-    // TODO: Handle it with a separate repository method.
-    int idToExclude = (excludeId != null) ? excludeId : -1;
-    
-    return productRepository.findRandomProducts(total, idToExclude);
+        // Defensive check: total must be positive
+        if (total <= 0)
+            return new ArrayList<>();
+
+        // Defensive check: If excludeId is null, we pass a value that won't exist (like
+        // -1)
+        // TODO: Handle it with a separate repository method.
+        int idToExclude = (excludeId != null) ? excludeId : -1;
+
+        return productRepository.findRandomProducts(total, idToExclude);
     }
 
     public Product getSingleRandomProduct() {

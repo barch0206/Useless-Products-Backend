@@ -8,6 +8,10 @@ public class RandomProductsResponseDto {
     private List<ProductResponseDto> products;
 
     public RandomProductsResponseDto() {
+        // Defensive check: if list is null, make it empty
+        if (products == null) {
+            products = List.of();
+        }
     }
 
     public RandomProductsResponseDto(int total, List<ProductResponseDto> products) {

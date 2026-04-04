@@ -6,6 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "products")
@@ -15,9 +17,12 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
+    @NotBlank(message = "Product name cannot be empty")
+    @Size(max = 255)
     @Column(name = "product_name", nullable = false)
     private String productName;
 
+    @Size(max = 1000) // Prevent giant strings from breaking UI layout
     @Column(name = "description")
     private String description;
 
