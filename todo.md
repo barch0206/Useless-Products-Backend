@@ -18,3 +18,23 @@ add max-pool-size to db connections
 add cors
 add rate limiting
 cache & backup db later
+
+
+
+
+
+
+
+docker build for new changes:
+[ docker build -t product-service:latest . ]
+
+run the dockerfile to test before deploying:
+[
+docker run -p 8080:8080 \
+  -e SPRING_DATASOURCE_URL=$SPRING_DATASOURCE_URL \
+  -e SPRING_DATASOURCE_USERNAME=$SPRING_DATASOURCE_USERNAME \
+  -e SPRING_DATASOURCE_PASSWORD=$SPRING_DATASOURCE_PASSWORD \
+  -e PORT=8080 \
+  product-service:latest
+
+]
