@@ -19,6 +19,7 @@ public class SearchProductService {
     }
 
     public List<Product> searchProducts(String query, int limit) {
+        // Defensive checks: if query is empty or limit is non-positive, return empty list
         if (query == null || query.trim().isEmpty() || limit <= 0) {
             return new ArrayList<>();
         }
