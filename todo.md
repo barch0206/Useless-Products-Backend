@@ -18,7 +18,8 @@ add max-pool-size to db connections
 add cors
 add rate limiting
 cache & backup db later
-
+add forced https later in app properties:{ server.forward-headers-strategy=native }
+add google analytics
 
 
 
