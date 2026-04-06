@@ -7,7 +7,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-
+import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 
 @ControllerAdvice
@@ -39,6 +39,15 @@ public class GlobalExceptionHandler {
         // TODO: Log the actual error internally so you can debug it!
         // logger.error("Internal server error: ", ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", "An unexpected error occurred.");
+    }
+
+    // 5. Handle Rate Limiting (429)
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
+        return buildResponse(
+                (HttpStatus) ex.getStatusCode(),
+                "Rate Limit Exceeded",
+                ex.getReason());
     }
 
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String error, String message) {
