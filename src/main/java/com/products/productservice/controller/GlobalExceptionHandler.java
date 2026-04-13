@@ -36,18 +36,20 @@ public class GlobalExceptionHandler {
     // 4. The "Catch-All" for everything else (Database down, NullPointer, etc.)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
-        // TODO: Log the actual error internally so you can debug it!
-        // logger.error("Internal server error: ", ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", "An unexpected error occurred.");
     }
 
-    // 5. Handle Rate Limiting (429)
+    // 5. FIXED: Handle ResponseStatusException (429, 400, etc.)
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
+        // Cast to HttpStatus to get the standard reason phrase
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        if (status == null) status = HttpStatus.INTERNAL_SERVER_ERROR;
+
         return buildResponse(
-                (HttpStatus) ex.getStatusCode(),
-                "Rate Limit Exceeded",
-                ex.getReason());
+                status,
+                status.getReasonPhrase(), 
+                ex.getReason());          
     }
 
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String error, String message) {

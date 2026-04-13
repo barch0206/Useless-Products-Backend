@@ -26,4 +26,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
             "LOWER(p.description) LIKE LOWER(CONCAT('%', :query, '%'))")
     List<Product> searchProducts(@Param("query") String query, Pageable pageable);
 
+    @Query(value = "SELECT * FROM products ORDER BY id LIMIT :limit OFFSET :offset", nativeQuery = true)
+    List<Product> findAllWithOffset(@Param("limit") int limit, @Param("offset") int offset);
 }

@@ -5,12 +5,13 @@ import com.products.productservice.model.ProductResponseDto;
 import com.products.productservice.model.RandomProductsResponseDto;
 import com.products.productservice.service.RandomProductService;
 import com.products.productservice.service.SearchProductService;
+import com.products.productservice.service.ProductPaginationService;
 import com.products.productservice.service.RateLimitService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException; // Import this
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -23,22 +24,55 @@ public class ProductController {
     private final RandomProductService randomProductService;
     private final SearchProductService searchProductService;
     private final RateLimitService rateLimitService;
+    private final ProductPaginationService productPaginationService;
 
-    public ProductController(RandomProductService randomProductService, 
-                             SearchProductService searchProductService,
-                             RateLimitService rateLimitService) {
+    public ProductController(RandomProductService randomProductService,
+            SearchProductService searchProductService,
+            RateLimitService rateLimitService,
+            ProductPaginationService productPaginationService) {
         this.randomProductService = randomProductService;
         this.searchProductService = searchProductService;
         this.rateLimitService = rateLimitService;
+        this.productPaginationService = productPaginationService;
+    }
+
+    @GetMapping("/products")
+    public ResponseEntity<RandomProductsResponseDto> getAllProducts(
+            @RequestParam(name = "offset", defaultValue = "0") int offset,
+            @RequestParam(name = "limit", defaultValue = "10") int limit,
+            HttpServletRequest request) {
+
+        checkRateLimit(request);
+
+        if (limit > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit is too high. Maximum allowed is 20.");
+        }
+        if (limit <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be greater than 0.");
+        }
+        if (offset < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offset cannot be negative.");
+        }
+
+        List<Product> products = productPaginationService.getPaginatedProducts(offset, limit);
+        return mapToResponse(products);
     }
 
     @GetMapping("/products/random")
     public ResponseEntity<RandomProductsResponseDto> getRandomProducts(
-            @RequestParam(name = "total") int total,
+            @RequestParam(name = "total", defaultValue = "10") int total,
             @RequestParam(name = "excludeId", required = false) Integer excludeId,
             HttpServletRequest request) {
-        
+
         checkRateLimit(request);
+
+        // Validation for Random Products
+        if (total > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot request more than 50 random products.");
+        }
+        if (total <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Total must be at least 1.");
+        }
 
         List<Product> products = randomProductService.getRandomProducts(total, excludeId);
         return mapToResponse(products);
@@ -49,8 +83,20 @@ public class ProductController {
             @RequestParam(name = "q") String query,
             @RequestParam(name = "limit", defaultValue = "10") int limit,
             HttpServletRequest request) {
-        
+
         checkRateLimit(request);
+
+        // Validation for Search Query
+        if (query == null || query.trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search query 'q' cannot be empty.");
+        }
+        // Validation for Search Limit
+        if (limit > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search limit cannot exceed 20.");
+        }
+        if (limit <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be greater than 0.");
+        }
 
         List<Product> products = searchProductService.searchProducts(query, limit);
         return mapToResponse(products);
@@ -64,31 +110,25 @@ public class ProductController {
     @GetMapping("/products/exhibit")
     public ResponseEntity<ProductResponseDto> exhibitProduct() {
         Product product = randomProductService.getSingleRandomProduct();
-        if (product == null) return ResponseEntity.notFound().build();
+        if (product == null)
+            return ResponseEntity.notFound().build();
 
         return ResponseEntity.ok(new ProductResponseDto(
-            product.getId(), 
-            product.getProductName(), 
-            product.getDescription(), 
-            product.getImagePath()
-        ));
+                product.getId(),
+                product.getProductName(),
+                product.getDescription(),
+                product.getImagePath()));
     }
 
-    /**
-     * Internal Rate Limit Checker
-     * Throws ResponseStatusException which is caught by GlobalExceptionHandler
-     */
     private void checkRateLimit(HttpServletRequest request) {
         String ip = request.getRemoteAddr();
         if (!rateLimitService.resolveBucket(ip).tryConsume(1)) {
             throw new ResponseStatusException(
-                HttpStatus.TOO_MANY_REQUESTS, 
-                "Take a breath! You're searching too fast for our stupid servers."
-            );
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Take a breath! You're searching too fast for our stupid servers.");
         }
     }
 
-    // Helper Method - TODO: Rename randomproductsresponsedto later
     private ResponseEntity<RandomProductsResponseDto> mapToResponse(List<Product> products) {
         List<ProductResponseDto> items = products.stream()
                 .map(p -> new ProductResponseDto(p.getId(), p.getProductName(), p.getDescription(), p.getImagePath()))
