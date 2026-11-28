@@ -1,75 +1,131 @@
 package com.products.productservice;
 
-import com.products.productservice.model.Product;
-import com.products.productservice.repository.ProductRepository;
-import com.products.productservice.service.RandomProductService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.auth.jwt-secret=test-only-auth-secret-must-be-at-least-32-bytes")
-@AutoConfigureMockMvc
-public class ProductControllerTest {
+import com.products.productservice.controller.ProductController;
+import com.products.productservice.model.Product;
+import com.products.productservice.service.ProductPaginationService;
+import com.products.productservice.service.RandomProductService;
+import com.products.productservice.service.RateLimitService;
+import com.products.productservice.service.SearchProductService;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-    @Autowired
+@ExtendWith(MockitoExtension.class)
+class ProductControllerTest {
+
+    @Mock
+    private RandomProductService randomProductService;
+
+    @Mock
+    private SearchProductService searchProductService;
+
+    @Mock
+    private ProductPaginationService productPaginationService;
+
     private MockMvc mockMvc;
-
-    @Autowired
-    private ProductRepository productRepository;
+    private Product product;
 
     @BeforeEach
     void setUp() {
-        productRepository.deleteAll();
-
-        productRepository.save(new Product(null, "Product A", "Description A", "/img/a.png"));
-        productRepository.save(new Product(null, "Product B", "Description B", "/img/b.png"));
-        productRepository.save(new Product(null, "Product C", "Description C", "/img/c.png"));
-        productRepository.save(new Product(null, "Product D", "Description D", "/img/d.png"));
-        productRepository.save(new Product(null, "Product E", "Description E", "/img/e.png"));
+        mockMvc = MockMvcBuilders.standaloneSetup(new ProductController(
+                randomProductService,
+                searchProductService,
+                new RateLimitService(),
+                productPaginationService))
+                .addPlaceholderValue("app.allowed.origins", "http://localhost:3000")
+                .build();
+        Instant timestamp = Instant.parse("2026-01-02T03:04:05Z");
+        product = new Product(
+                42L,
+                "delete-from-without-where",
+                "The DELETE FROM Without a WHERE Clause",
+                "One query. Every row. Gone.",
+                "A satirical pitch with a real engineering note.",
+                "Database",
+                1999,
+                "DELETE FROM products;",
+                "SEV-1 Outage",
+                3,
+                true,
+                true,
+                timestamp,
+                timestamp);
     }
 
     @Test
-    void getRandomProducts_returnsSomeProducts() throws Exception {
-        mockMvc.perform(get("/api/v1/products/random")
-                .param("total", "3")
-                .contentType(MediaType.APPLICATION_JSON))
+    void getAllProductsReturnsCatalogFieldsInExistingEnvelope() throws Exception {
+        when(productPaginationService.getPaginatedProducts(0, 10, null, null)).thenReturn(List.of(product));
+
+        mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(3))
-                .andExpect(jsonPath("$.products").isArray());
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.products[0].id").value(42))
+                .andExpect(jsonPath("$.products[0].slug").value("delete-from-without-where"))
+                .andExpect(jsonPath("$.products[0].name").value("The DELETE FROM Without a WHERE Clause"))
+                .andExpect(jsonPath("$.products[0].shortTagline").value("One query. Every row. Gone."))
+                .andExpect(jsonPath("$.products[0].basePriceCents").value(1999))
+                .andExpect(jsonPath("$.products[0].severityDefault").value("SEV-1 Outage"))
+                .andExpect(jsonPath("$.products[0].stockQuantity").value(3))
+                .andExpect(jsonPath("$.products[0].isActive").value(true))
+                .andExpect(jsonPath("$.products[0].isFeatured").value(true))
+                .andExpect(jsonPath("$.products[0].imagePath").doesNotExist());
     }
 
     @Test
-    void getRandomProducts_withExcludeId_excludesSpecifiedId() throws Exception {
-        Integer id1 = productRepository.findAll().get(0).getId();
+    void getAllProductsFiltersByCategoryAndFeaturedFlag() throws Exception {
+        when(productPaginationService.getPaginatedProducts(0, 10, "Database", true)).thenReturn(List.of(product));
+
+        mockMvc.perform(get("/api/v1/products")
+                        .param("category", " Database ")
+                        .param("featured", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].category").value("Database"));
+
+        verify(productPaginationService).getPaginatedProducts(0, 10, "Database", true);
+    }
+
+    @Test
+    void getProductBySlugReturnsProductAndUsesActiveLookup() throws Exception {
+        when(productPaginationService.getActiveProductBySlug("delete-from-without-where"))
+                .thenReturn(Optional.of(product));
+
+        mockMvc.perform(get("/api/v1/products/delete-from-without-where"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value("delete-from-without-where"))
+                .andExpect(jsonPath("$.codeSnippet").value("DELETE FROM products;"));
+    }
+
+    @Test
+    void getProductBySlugReturnsNotFoundWhenMissingOrInactive() throws Exception {
+        when(productPaginationService.getActiveProductBySlug("archived-product")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/v1/products/archived-product"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void randomProductsAcceptLongExcludeId() throws Exception {
+        when(randomProductService.getRandomProducts(1, 9000000000L)).thenReturn(List.of(product));
 
         mockMvc.perform(get("/api/v1/products/random")
-                .param("total", "3")
-                .param("excludeId", id1.toString())
-                .contentType(MediaType.APPLICATION_JSON))
+                        .param("total", "1")
+                        .param("excludeId", "9000000000"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.products[0].id").value(org.hamcrest.Matchers.any(Integer.class)));
-        // cannot directly assert the excluded ID as random but if still returns 3
-        // items in scenario where at least 3 valid left.
-    }
+                .andExpect(jsonPath("$.products[0].id").value(42));
 
-    @Autowired
-    private RandomProductService randomProductService;
-
-    @Test
-    void randomProductService_shouldNotReturnExcludedIds_whenRequested() {
-        Integer id1 = productRepository.findAll().get(0).getId();
-
-        var items = randomProductService.getRandomProducts(3, id1);
-
-        org.assertj.core.api.Assertions.assertThat(items).hasSize(3);
-        org.assertj.core.api.Assertions.assertThat(items).extracting(Product::getId).doesNotContain(id1);
+        verify(randomProductService).getRandomProducts(1, 9000000000L);
     }
 }

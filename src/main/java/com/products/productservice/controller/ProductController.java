@@ -8,13 +8,12 @@ import com.products.productservice.service.SearchProductService;
 import com.products.productservice.service.ProductPaginationService;
 import com.products.productservice.service.RateLimitService;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -40,6 +39,8 @@ public class ProductController {
     public ResponseEntity<RandomProductsResponseDto> getAllProducts(
             @RequestParam(name = "offset", defaultValue = "0") int offset,
             @RequestParam(name = "limit", defaultValue = "10") int limit,
+            @RequestParam(name = "category", required = false) String category,
+            @RequestParam(name = "featured", required = false) Boolean featured,
             HttpServletRequest request) {
 
         checkRateLimit(request);
@@ -53,15 +54,19 @@ public class ProductController {
         if (offset < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offset cannot be negative.");
         }
+        if (category != null && category.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category cannot be empty.");
+        }
 
-        List<Product> products = productPaginationService.getPaginatedProducts(offset, limit);
+        List<Product> products = productPaginationService.getPaginatedProducts(
+                offset, limit, category == null ? null : category.trim(), featured);
         return mapToResponse(products);
     }
 
     @GetMapping("/products/random")
     public ResponseEntity<RandomProductsResponseDto> getRandomProducts(
             @RequestParam(name = "total", defaultValue = "10") int total,
-            @RequestParam(name = "excludeId", required = false) Integer excludeId,
+            @RequestParam(name = "excludeId", required = false) Long excludeId,
             HttpServletRequest request) {
 
         checkRateLimit(request);
@@ -102,6 +107,13 @@ public class ProductController {
         return mapToResponse(products);
     }
 
+    @GetMapping("/products/{slug}")
+    public ResponseEntity<ProductResponseDto> getProductBySlug(@PathVariable String slug) {
+        Product product = productPaginationService.getActiveProductBySlug(slug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
+        return ResponseEntity.ok(ProductResponseDto.from(product));
+    }
+
     @GetMapping("/health")
     public ResponseEntity<String> healthCheck() {
         return ResponseEntity.ok("OK - Service is running");
@@ -113,11 +125,7 @@ public class ProductController {
         if (product == null)
             return ResponseEntity.notFound().build();
 
-        return ResponseEntity.ok(new ProductResponseDto(
-                product.getId(),
-                product.getProductName(),
-                product.getDescription(),
-                product.getImagePath()));
+        return ResponseEntity.ok(ProductResponseDto.from(product));
     }
 
     private void checkRateLimit(HttpServletRequest request) {
@@ -131,7 +139,7 @@ public class ProductController {
 
     private ResponseEntity<RandomProductsResponseDto> mapToResponse(List<Product> products) {
         List<ProductResponseDto> items = products.stream()
-                .map(p -> new ProductResponseDto(p.getId(), p.getProductName(), p.getDescription(), p.getImagePath()))
+                .map(ProductResponseDto::from)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(new RandomProductsResponseDto(items.size(), items));
     }

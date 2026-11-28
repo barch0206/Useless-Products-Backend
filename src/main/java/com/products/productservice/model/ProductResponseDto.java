@@ -1,51 +1,38 @@
 package com.products.productservice.model;
 
-public class ProductResponseDto {
+import java.time.Instant;
 
-    private Integer id;
-    private String productName;
-    private String description;
-    private String imagePath;
+public record ProductResponseDto(
+        Long id,
+        String slug,
+        String name,
+        String shortTagline,
+        String description,
+        String category,
+        int basePriceCents,
+        String codeSnippet,
+        String severityDefault,
+        int stockQuantity,
+        boolean isActive,
+        boolean isFeatured,
+        Instant createdAt,
+        Instant updatedAt) {
 
-    public ProductResponseDto() {
-    }
-
-    public ProductResponseDto(Integer id, String productName, String description, String imagePath) {
-        this.id = id;
-        this.productName = productName;
-        this.description = description;
-        this.imagePath = imagePath;
-    }
-
-    public Integer getId() {
-        return id;
-    }
-
-    public void setId(Integer id) {
-        this.id = id;
-    }
-
-    public String getProductName() {
-        return productName;
-    }
-
-    public void setProductName(String productName) {
-        this.productName = productName;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public String getImagePath() {
-        return imagePath;
-    }
-
-    public void setImagePath(String imagePath) {
-        this.imagePath = imagePath;
+    public static ProductResponseDto from(Product product) {
+        return new ProductResponseDto(
+                product.getId(),
+                product.getSlug(),
+                product.getName(),
+                product.getShortTagline(),
+                product.getDescription(),
+                product.getCategory(),
+                product.getBasePriceCents(),
+                product.getCodeSnippet(),
+                product.getSeverityDefault(),
+                product.getStockQuantity(),
+                product.isActive(),
+                product.isFeatured(),
+                product.getCreatedAt(),
+                product.getUpdatedAt());
     }
 }
