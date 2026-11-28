@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.auth.jwt-secret=test-only-auth-secret-must-be-at-least-32-bytes")
+@SpringBootTest
 @AutoConfigureMockMvc
 public class ProductControllerTest {
 
