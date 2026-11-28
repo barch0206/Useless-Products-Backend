@@ -1,9 +1,11 @@
 package com.products.productservice.repository;
 
 import com.products.productservice.model.Product;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +13,10 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Product p WHERE p.id IN :ids ORDER BY p.id")
+    List<Product> findAllByIdInOrderByIdForUpdate(@Param("ids") List<Long> ids);
 
     @Query(value = """
             SELECT * FROM public.products
@@ -30,6 +36,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> searchProducts(@Param("query") String query, Pageable pageable);
 
     Optional<Product> findBySlugAndIsActiveTrue(String slug);
+
+    Optional<Product> findByIdAndIsActiveTrue(Long id);
 
     @Query(value = """
             SELECT * FROM public.products

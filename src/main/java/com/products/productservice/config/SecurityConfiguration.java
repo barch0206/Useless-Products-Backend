@@ -22,6 +22,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/login", "/register", "/refresh", "/logout").permitAll()
                         .requestMatchers("/me").authenticated()
+                        .requestMatchers("/api/v1/cart", "/api/v1/cart/**", "/api/v1/checkout").authenticated()
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
                 .build();
