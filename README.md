@@ -69,6 +69,29 @@ create table public.auth_sessions (
 create index auth_sessions_user_id_idx on public.auth_sessions (user_id);
 ```
 
+The cart tables are also managed outside the application. Apply this SQL after creating the
+`users` and `products` tables:
+
+```sql
+create table public.carts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references public.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.cart_items (
+  cart_id uuid not null references public.carts(id) on delete cascade,
+  product_id bigint not null references public.products(id) on delete cascade,
+  quantity integer not null check (quantity > 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (cart_id, product_id)
+);
+
+create index cart_items_product_id_idx on public.cart_items (product_id);
+```
+
 Set `AUTH_JWT_SECRET` to a cryptographically random secret of at least 32 bytes. Keep it private
 and configure database permissions/RLS so clients cannot directly read or modify these tables;
 the backend should connect with appropriately restricted credentials.
@@ -87,3 +110,42 @@ the backend should connect with appropriately restricted credentials.
 ```json
 { "refreshToken": "<refresh-token>" }
 ```
+
+## Cart and checkout
+
+Cart routes require `Authorization: Bearer <accessToken>`. The cart belongs to the JWT subject;
+clients do not send a user ID.
+
+- `GET /api/v1/cart` returns the current cart and line totals.
+- `PUT /api/v1/cart/items/{productId}` sets a line quantity (positive integer), creating or
+  replacing that line:
+
+  ```json
+  { "quantity": 2 }
+  ```
+
+- `DELETE /api/v1/cart/items/{productId}` removes one line; `DELETE /api/v1/cart` clears the cart.
+- `POST /api/v1/checkout` checks the cart and atomically fulfills each line up to current stock.
+  Available stock is decremented; unfulfilled quantities remain in the cart for a later attempt.
+  The response contains each requested/fulfilled/unfulfilled quantity and `refundAmountCents` for
+  the unfulfilled quantity, plus a total. This endpoint reports refund values for downstream
+  payment handling; it does not charge or refund money.
+
+  Example response when 3 of 4 requested units can be fulfilled:
+
+  ```json
+  {
+    "items": [
+      {
+        "productId": 42,
+        "name": "Product name",
+        "requestedQuantity": 4,
+        "fulfilledQuantity": 3,
+        "unfulfilledQuantity": 1,
+        "unitPriceCents": 1999,
+        "refundAmountCents": 1999
+      }
+    ],
+    "totalRefundAmountCents": 1999
+  }
+  ```

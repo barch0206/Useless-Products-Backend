@@ -168,6 +168,13 @@ public class Product {
         return stockQuantity;
     }
 
+    public void decreaseStockQuantity(int quantity) {
+        if (quantity < 0 || quantity > stockQuantity) {
+            throw new IllegalArgumentException("Stock decrement must be between zero and available stock.");
+        }
+        stockQuantity -= quantity;
+    }
+
     public boolean isActive() {
         return isActive;
     }
