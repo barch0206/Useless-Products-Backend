@@ -21,6 +21,18 @@ files automatically; export the variables in your shell first. The server listen
 by default. Check that it started with `curl http://localhost:8080/api/v1/health`, then stop it
 with Ctrl+C.
 
+## Product catalog
+
+The read-only catalog API returns `id`, `slug`, `name`, `shortTagline`, `description`, `category`,
+`basePriceCents`, `codeSnippet`, `severityDefault`, `stockQuantity`, `isActive`, `isFeatured`,
+`createdAt`, and `updatedAt`. List, random, search, and exhibit routes keep their existing paths;
+`GET /api/v1/products/{slug}` returns one active product. The list route accepts optional exact
+`category` and `featured` filters. Catalog listing, search, random selection, and slug lookup omit
+inactive products. `excludeId` on the random route is a BIGINT.
+
+The product table is managed outside the application (`spring.jpa.hibernate.ddl-auto=none`).
+Product and authentication controller tests use mocked services and do not connect to a database.
+
 ## Authentication
 
 The service provides custom authentication at `/register`, `/login`, `/me`, `/refresh`, and `/logout`.

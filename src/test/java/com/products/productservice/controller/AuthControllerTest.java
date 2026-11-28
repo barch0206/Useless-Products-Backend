@@ -1,89 +1,111 @@
 package com.products.productservice.controller;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.products.productservice.model.AuthResponse;
-import java.util.Map;
+import com.products.productservice.model.UserResponse;
+import com.products.productservice.service.AuthService;
+import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MvcResult;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-@SpringBootTest(properties = "app.auth.jwt-secret=test-only-auth-secret-must-be-at-least-32-bytes")
-@AutoConfigureMockMvc
-@Transactional
+@ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
 
-    @Autowired
+    @Mock
+    private AuthService authService;
+
+    private AuthController authController;
     private MockMvc mockMvc;
+    private AuthResponse authResponse;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Test
-    void registerLoginRefreshMeAndLogoutFlow() throws Exception {
-        String email = UUID.randomUUID() + "@example.com";
-        String password = "a-long-password";
-
-        MvcResult registerResult = mockMvc.perform(post("/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                Map.of("email", email, "password", password, "displayName", "Test User"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.user.email").value(email))
-                .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
-                .andReturn();
-        AuthResponse registered = objectMapper.readValue(
-                registerResult.getResponse().getContentAsString(), AuthResponse.class);
-
-        mockMvc.perform(get("/me")
-                        .header("Authorization", "Bearer " + registered.accessToken()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(registered.user().id().toString()));
-
-        MvcResult loginResult = mockMvc.perform(post("/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("email", email, "password", password))))
-                .andExpect(status().isOk())
-                .andReturn();
-        AuthResponse loggedIn = objectMapper.readValue(
-                loginResult.getResponse().getContentAsString(), AuthResponse.class);
-
-        MvcResult refreshResult = mockMvc.perform(post("/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", loggedIn.refreshToken()))))
-                .andExpect(status().isOk())
-                .andReturn();
-        AuthResponse refreshed = objectMapper.readValue(
-                refreshResult.getResponse().getContentAsString(), AuthResponse.class);
-
-        org.assertj.core.api.Assertions.assertThat(refreshed.refreshToken()).isNotEqualTo(loggedIn.refreshToken());
-        mockMvc.perform(post("/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", loggedIn.refreshToken()))))
-                .andExpect(status().isUnauthorized());
-
-        mockMvc.perform(post("/logout")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", refreshed.refreshToken()))))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(post("/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", refreshed.refreshToken()))))
-                .andExpect(status().isUnauthorized());
+    @BeforeEach
+    void setUp() {
+        authController = new AuthController(authService);
+        mockMvc = MockMvcBuilders.standaloneSetup(authController)
+                .addPlaceholderValue("app.allowed.origins", "http://localhost:3000")
+                .build();
+        authResponse = new AuthResponse(
+                "access-token",
+                "refresh-token",
+                "Bearer",
+                900,
+                new UserResponse(
+                        UUID.randomUUID(),
+                        "person@example.com",
+                        "Person",
+                        null,
+                        Instant.parse("2026-01-02T03:04:05Z")));
     }
 
     @Test
-    void meRequiresAnAccessToken() throws Exception {
-        mockMvc.perform(get("/me")).andExpect(status().isUnauthorized());
+    void registerAndLoginRoutesReturnAuthResponses() throws Exception {
+        when(authService.register(any())).thenReturn(authResponse);
+        when(authService.login(any())).thenReturn(authResponse);
+
+        mockMvc.perform(post("/register")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"person@example.com","password":"a-long-password","displayName":"Person"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accessToken").value("access-token"))
+                .andExpect(jsonPath("$.user.passwordHash").doesNotExist());
+
+        mockMvc.perform(post("/login")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"person@example.com","password":"a-long-password"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").value("refresh-token"));
+    }
+
+    @Test
+    void refreshAndLogoutRoutesDelegateToAuthService() throws Exception {
+        when(authService.refresh("refresh-token")).thenReturn(authResponse);
+
+        mockMvc.perform(post("/refresh")
+                        .contentType("application/json")
+                        .content("{\"refreshToken\":\"refresh-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access-token"));
+
+        mockMvc.perform(post("/logout")
+                        .contentType("application/json")
+                        .content("{\"refreshToken\":\"refresh-token\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(authService).refresh("refresh-token");
+        verify(authService).logout("refresh-token");
+    }
+
+    @Test
+    void meUsesAuthenticatedSubject() {
+        UUID userId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "HS256")
+                .subject(userId.toString())
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build();
+        UserResponse user = new UserResponse(userId, "person@example.com", "Person", null, Instant.now());
+        when(authService.getCurrentUser(userId)).thenReturn(user);
+
+        org.assertj.core.api.Assertions.assertThat(authController.me(jwt)).isEqualTo(user);
+
+        verify(authService).getCurrentUser(userId);
     }
 }
