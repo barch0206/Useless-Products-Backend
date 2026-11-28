@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.jwt-secret=test-only-auth-secret-must-be-at-least-32-bytes")
 @AutoConfigureMockMvc
 public class ProductControllerTest {
 
@@ -38,7 +38,7 @@ public class ProductControllerTest {
 
     @Test
     void getRandomProducts_returnsSomeProducts() throws Exception {
-        mockMvc.perform(get("/api/products/random")
+        mockMvc.perform(get("/api/v1/products/random")
                 .param("total", "3")
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -50,7 +50,7 @@ public class ProductControllerTest {
     void getRandomProducts_withExcludeId_excludesSpecifiedId() throws Exception {
         Integer id1 = productRepository.findAll().get(0).getId();
 
-        mockMvc.perform(get("/api/products/random")
+        mockMvc.perform(get("/api/v1/products/random")
                 .param("total", "3")
                 .param("excludeId", id1.toString())
                 .contentType(MediaType.APPLICATION_JSON))
