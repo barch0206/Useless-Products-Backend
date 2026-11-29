@@ -133,15 +133,15 @@ class CartServiceTest {
     }
 
     @Test
-    void setProductItemUsesTheNumericSuffixForProductLookup() {
+    void setProductItemPreservesFullIdWhileUsingNumericSuffixForLookup() {
         Product product = product(42L, 3, true);
         when(cartRepository.findByUserIdForUpdate(userId)).thenReturn(Optional.of(cart));
         when(productRepository.findByIdAndIsActiveTrue(42L)).thenReturn(Optional.of(product));
         when(cartItemRepository.findByIdCartIdOrderByIdProductIdAsc(cartId)).thenReturn(List.of());
 
-        cartService.setItemQuantity(userId, "product-42", 3);
+        cartService.setItemQuantity(userId, "product-042", 3);
 
-        verify(cartItemRepository).upsert(cartId, "product-42", 3);
+        verify(cartItemRepository).upsert(cartId, "product-042", 3);
         verify(productRepository).findByIdAndIsActiveTrue(42L);
     }
 

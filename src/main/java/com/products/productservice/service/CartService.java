@@ -48,9 +48,8 @@ public class CartService {
     public CartResponse setItemQuantity(UUID userId, String productId, int quantity) {
         Cart cart = getOrCreateCart(userId, true);
         if (isProductId(productId)) {
-            Product product = productRepository.findByIdAndIsActiveTrue(parseProductId(productId))
+            productRepository.findByIdAndIsActiveTrue(parseProductId(productId))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Active product not found."));
-            productId = "product-" + product.getId();
         }
         cartItemRepository.upsert(cart.getId(), productId, quantity);
         cart.touch();
