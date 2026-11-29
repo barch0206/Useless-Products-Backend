@@ -53,7 +53,7 @@ class CartServiceTest {
     @Test
     void checkoutFulfillsAvailableQuantityAndRetainsShortage() {
         Product product = product(42L, 3, true);
-        CartItem item = new CartItem(new CartItemId(cartId, 42L), 4);
+        CartItem item = new CartItem(new CartItemId(cartId, "product-42"), 4);
         when(cartRepository.findByUserIdForUpdate(userId)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByIdCartIdOrderByIdProductIdAsc(cartId)).thenReturn(List.of(item));
         when(productRepository.findAllByIdInOrderByIdForUpdate(List.of(42L))).thenReturn(List.of(product));
@@ -73,14 +73,14 @@ class CartServiceTest {
         assertThat(response.items().get(0).refundAmountCents()).isEqualTo(1999);
         assertThat(response.totalRefundAmountCents()).isEqualTo(1999);
         assertThat(product.getStockQuantity()).isZero();
-        verify(cartItemRepository).upsert(cartId, 42L, 1);
-        verify(cartItemRepository, never()).deleteByIdCartIdAndIdProductId(cartId, 42L);
+        verify(cartItemRepository).upsert(cartId, "product-42", 1);
+        verify(cartItemRepository, never()).deleteByIdCartIdAndIdProductId(cartId, "product-42");
     }
 
     @Test
     void checkoutReportsUnavailableStockWithoutChangingIt() {
         Product product = product(43L, 0, true);
-        CartItem item = new CartItem(new CartItemId(cartId, 43L), 2);
+        CartItem item = new CartItem(new CartItemId(cartId, "product-43"), 2);
         when(cartRepository.findByUserIdForUpdate(userId)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByIdCartIdOrderByIdProductIdAsc(cartId)).thenReturn(List.of(item));
         when(productRepository.findAllByIdInOrderByIdForUpdate(List.of(43L))).thenReturn(List.of(product));
@@ -97,8 +97,52 @@ class CartServiceTest {
         assertThat(response.items().get(0).unfulfilledQuantity()).isEqualTo(2);
         assertThat(response.items().get(0).refundAmountCents()).isEqualTo(3998);
         assertThat(product.getStockQuantity()).isZero();
-        verify(cartItemRepository).upsert(cartId, 43L, 2);
-        verify(cartItemRepository, never()).deleteByIdCartIdAndIdProductId(cartId, 43L);
+        verify(cartItemRepository).upsert(cartId, "product-43", 2);
+        verify(cartItemRepository, never()).deleteByIdCartIdAndIdProductId(cartId, "product-43");
+    }
+
+    @Test
+    void checkoutFulfillsNonProductItemsWithoutLookingUpStock() {
+        String itemId = "service-abc123";
+        CartItem item = new CartItem(new CartItemId(cartId, itemId), 2);
+        when(cartRepository.findByUserIdForUpdate(userId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByIdCartIdOrderByIdProductIdAsc(cartId)).thenReturn(List.of(item));
+
+        CheckoutResponse response = cartService.checkout(userId);
+
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().get(0).productId()).isEqualTo(itemId);
+        assertThat(response.items().get(0).fulfilledQuantity()).isEqualTo(2);
+        assertThat(response.items().get(0).unfulfilledQuantity()).isZero();
+        assertThat(response.totalRefundAmountCents()).isZero();
+        verify(cartItemRepository).deleteByIdCartIdAndIdProductId(cartId, itemId);
+        verify(productRepository, never()).findAllByIdInOrderByIdForUpdate(any());
+        verify(productRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void setNonProductItemPreservesItsFullIdAndSkipsProductLookup() {
+        String itemId = "service-abc123";
+        when(cartRepository.findByUserIdForUpdate(userId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByIdCartIdOrderByIdProductIdAsc(cartId)).thenReturn(List.of());
+
+        cartService.setItemQuantity(userId, itemId, 3);
+
+        verify(cartItemRepository).upsert(cartId, itemId, 3);
+        verify(productRepository, never()).findByIdAndIsActiveTrue(any());
+    }
+
+    @Test
+    void setProductItemUsesTheNumericSuffixForProductLookup() {
+        Product product = product(42L, 3, true);
+        when(cartRepository.findByUserIdForUpdate(userId)).thenReturn(Optional.of(cart));
+        when(productRepository.findByIdAndIsActiveTrue(42L)).thenReturn(Optional.of(product));
+        when(cartItemRepository.findByIdCartIdOrderByIdProductIdAsc(cartId)).thenReturn(List.of());
+
+        cartService.setItemQuantity(userId, "product-42", 3);
+
+        verify(cartItemRepository).upsert(cartId, "product-42", 3);
+        verify(productRepository).findByIdAndIsActiveTrue(42L);
     }
 
     private Product product(Long id, int stock, boolean active) {

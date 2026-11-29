@@ -38,13 +38,13 @@ public class CartController {
     @PutMapping("/cart/items/{productId}")
     public CartResponse setItemQuantity(
             @AuthenticationPrincipal Jwt jwt,
-            @PathVariable Long productId,
+            @PathVariable String productId,
             @Valid @RequestBody CartItemRequest request) {
         return cartService.setItemQuantity(currentUserId(jwt), productId, request.quantity());
     }
 
     @DeleteMapping("/cart/items/{productId}")
-    public ResponseEntity<Void> removeItem(@AuthenticationPrincipal Jwt jwt, @PathVariable Long productId) {
+    public ResponseEntity<Void> removeItem(@AuthenticationPrincipal Jwt jwt, @PathVariable String productId) {
         cartService.removeItem(currentUserId(jwt), productId);
         return ResponseEntity.noContent().build();
     }

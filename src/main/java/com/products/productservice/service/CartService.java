@@ -45,17 +45,20 @@ public class CartService {
     }
 
     @Transactional
-    public CartResponse setItemQuantity(UUID userId, Long productId, int quantity) {
+    public CartResponse setItemQuantity(UUID userId, String productId, int quantity) {
         Cart cart = getOrCreateCart(userId, true);
-        Product product = productRepository.findByIdAndIsActiveTrue(productId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Active product not found."));
-        cartItemRepository.upsert(cart.getId(), product.getId(), quantity);
+        if (isProductId(productId)) {
+            Product product = productRepository.findByIdAndIsActiveTrue(parseProductId(productId))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Active product not found."));
+            productId = "product-" + product.getId();
+        }
+        cartItemRepository.upsert(cart.getId(), productId, quantity);
         cart.touch();
         return buildCartResponse(cart);
     }
 
     @Transactional
-    public void removeItem(UUID userId, Long productId) {
+    public void removeItem(UUID userId, String productId) {
         Cart cart = getOrCreateCart(userId, true);
         cartItemRepository.deleteByIdCartIdAndIdProductId(cart.getId(), productId);
         cart.touch();
@@ -77,21 +80,32 @@ public class CartService {
         }
 
         List<Long> productIds = cartItems.stream()
-                .map(item -> item.getId().getProductId())
+            .map(item -> item.getId().getProductId())
+            .filter(CartService::isProductId)
+            .map(CartService::parseProductId)
                 .toList();
-        Map<Long, Product> products = productRepository.findAllByIdInOrderByIdForUpdate(productIds).stream()
+        Map<Long, Product> products = productIds.isEmpty()
+            ? Map.of()
+            : productRepository.findAllByIdInOrderByIdForUpdate(productIds).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
 
         List<CheckoutItemResponse> results = new ArrayList<>();
         long totalRefundAmountCents = 0;
         for (CartItem item : cartItems) {
-            Long productId = item.getId().getProductId();
+            int requestedQuantity = item.getQuantity();
+            String itemId = item.getId().getProductId();
+            if (!isProductId(itemId)) {
+                cartItemRepository.deleteByIdCartIdAndIdProductId(cart.getId(), itemId);
+                results.add(new CheckoutItemResponse(itemId, null, requestedQuantity, requestedQuantity, 0, 0, 0));
+                continue;
+            }
+
+            Long productId = parseProductId(itemId);
             Product product = products.get(productId);
             if (product == null) {
                 throw new IllegalStateException("A cart item references a product that does not exist.");
             }
 
-            int requestedQuantity = item.getQuantity();
             int availableQuantity = product.isActive() ? product.getStockQuantity() : 0;
             int fulfilledQuantity = Math.min(requestedQuantity, availableQuantity);
             int unfulfilledQuantity = requestedQuantity - fulfilledQuantity;
@@ -100,13 +114,13 @@ public class CartService {
 
             product.decreaseStockQuantity(fulfilledQuantity);
             if (unfulfilledQuantity == 0) {
-                cartItemRepository.deleteByIdCartIdAndIdProductId(cart.getId(), productId);
+                cartItemRepository.deleteByIdCartIdAndIdProductId(cart.getId(), itemId);
             } else {
-                cartItemRepository.upsert(cart.getId(), productId, unfulfilledQuantity);
+                cartItemRepository.upsert(cart.getId(), itemId, unfulfilledQuantity);
             }
 
             results.add(new CheckoutItemResponse(
-                    productId,
+                    itemId,
                     product.getName(),
                     requestedQuantity,
                     fulfilledQuantity,
@@ -114,7 +128,9 @@ public class CartService {
                     product.getBasePriceCents(),
                     refundAmountCents));
         }
-        productRepository.saveAll(products.values());
+        if (!products.isEmpty()) {
+            productRepository.saveAll(products.values());
+        }
         cart.touch();
         return new CheckoutResponse(results, totalRefundAmountCents);
     }
@@ -138,21 +154,45 @@ public class CartService {
             return new CartResponse(cart.getId(), List.of(), 0);
         }
 
-        Map<Long, Product> products = productRepository.findAllById(
-                        items.stream().map(item -> item.getId().getProductId()).toList())
-                .stream()
+        List<Long> productIds = items.stream()
+            .map(item -> item.getId().getProductId())
+            .filter(CartService::isProductId)
+            .map(CartService::parseProductId)
+            .distinct()
+            .toList();
+        Map<Long, Product> products = productIds.isEmpty()
+            ? Map.of()
+            : productRepository.findAllById(productIds).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
         List<CartItemResponse> responseItems = new ArrayList<>();
         long totalPriceCents = 0;
         for (CartItem item : items) {
-            Product product = products.get(item.getId().getProductId());
-            if (product == null) {
-                throw new IllegalStateException("A cart item references a product that does not exist.");
-            }
-            CartItemResponse responseItem = CartItemResponse.from(item, product);
+                String itemId = item.getId().getProductId();
+                Product product = isProductId(itemId) ? products.get(parseProductId(itemId)) : null;
+                CartItemResponse responseItem = product == null
+                    ? (isProductId(itemId)
+                        ? throwMissingProduct()
+                        : CartItemResponse.forNonProduct(item))
+                    : CartItemResponse.from(item, product);
             responseItems.add(responseItem);
             totalPriceCents = Math.addExact(totalPriceCents, responseItem.lineTotalCents());
         }
         return new CartResponse(cart.getId(), responseItems, totalPriceCents);
+    }
+
+    private static boolean isProductId(String itemId) {
+        return itemId.startsWith("product-");
+    }
+
+    private static Long parseProductId(String itemId) {
+        try {
+            return Long.parseLong(itemId.substring("product-".length()));
+        } catch (NumberFormatException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid product ID.", exception);
+        }
+    }
+
+    private static CartItemResponse throwMissingProduct() {
+        throw new IllegalStateException("A cart item references a product that does not exist.");
     }
 }

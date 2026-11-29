@@ -82,7 +82,7 @@ create table public.carts (
 
 create table public.cart_items (
   cart_id uuid not null references public.carts(id) on delete cascade,
-  product_id bigint not null references public.products(id) on delete cascade,
+  product_id text not null,
   quantity integer not null check (quantity > 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -90,6 +90,15 @@ create table public.cart_items (
 );
 
 create index cart_items_product_id_idx on public.cart_items (product_id);
+```
+
+For an existing database created with the earlier numeric `product_id` column, convert existing
+cart entries before deploying the string-ID application:
+
+```sql
+alter table public.cart_items drop constraint if exists cart_items_product_id_fkey;
+alter table public.cart_items
+  alter column product_id type text using 'product-' || product_id::text;
 ```
 
 Set `AUTH_JWT_SECRET` to a cryptographically random secret of at least 32 bytes. Keep it private
@@ -117,14 +126,17 @@ Cart routes require `Authorization: Bearer <accessToken>`. The cart belongs to t
 clients do not send a user ID.
 
 - `GET /api/v1/cart` returns the current cart and line totals.
-- `PUT /api/v1/cart/items/{productId}` sets a line quantity (positive integer), creating or
+- `PUT /api/v1/cart/items/{itemId}` sets a line quantity (positive integer), creating or
   replacing that line:
 
   ```json
   { "quantity": 2 }
   ```
 
-- `DELETE /api/v1/cart/items/{productId}` removes one line; `DELETE /api/v1/cart` clears the cart.
+- `DELETE /api/v1/cart/items/{itemId}` removes one line; `DELETE /api/v1/cart` clears the cart.
+- Cart item IDs are strings. IDs beginning with `product-` use the suffix as the product table ID
+  and retain normal stock and pricing behavior. Other IDs are retained as supplied, treated as
+  buyable without stock checks, and have no product price or metadata.
 - `POST /api/v1/checkout` checks the cart and atomically fulfills each line up to current stock.
   Available stock is decremented; unfulfilled quantities remain in the cart for a later attempt.
   The response contains each requested/fulfilled/unfulfilled quantity and `refundAmountCents` for
@@ -137,7 +149,7 @@ clients do not send a user ID.
   {
     "items": [
       {
-        "productId": 42,
+        "productId": "product-42",
         "name": "Product name",
         "requestedQuantity": 4,
         "fulfilledQuantity": 3,
