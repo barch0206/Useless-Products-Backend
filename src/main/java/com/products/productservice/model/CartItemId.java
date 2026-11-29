@@ -13,12 +13,12 @@ public class CartItemId implements Serializable {
     private UUID cartId;
 
     @Column(name = "product_id")
-    private Long productId;
+    private String productId;
 
     protected CartItemId() {
     }
 
-    public CartItemId(UUID cartId, Long productId) {
+    public CartItemId(UUID cartId, String productId) {
         this.cartId = cartId;
         this.productId = productId;
     }
@@ -27,7 +27,7 @@ public class CartItemId implements Serializable {
         return cartId;
     }
 
-    public Long getProductId() {
+    public String getProductId() {
         return productId;
     }
 

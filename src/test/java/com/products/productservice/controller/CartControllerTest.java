@@ -44,11 +44,11 @@ class CartControllerTest {
     void quantityUpdateUsesAuthenticatedUserAndRequestedProduct() {
         UUID userId = UUID.randomUUID();
         UUID cartId = UUID.randomUUID();
-        when(cartService.setItemQuantity(userId, 42L, 3)).thenReturn(new CartResponse(cartId, List.of(), 0));
+        when(cartService.setItemQuantity(userId, "product-42", 3)).thenReturn(new CartResponse(cartId, List.of(), 0));
 
-        cartController.setItemQuantity(jwt(userId), 42L, new CartItemRequest(3));
+        cartController.setItemQuantity(jwt(userId), "product-42", new CartItemRequest(3));
 
-        verify(cartService).setItemQuantity(userId, 42L, 3);
+        verify(cartService).setItemQuantity(userId, "product-42", 3);
     }
 
     private Jwt jwt(UUID userId) {

@@ -22,10 +22,10 @@ public interface CartItemRepository extends JpaRepository<CartItem, CartItemId> 
             """, nativeQuery = true)
     void upsert(
             @Param("cartId") UUID cartId,
-            @Param("productId") Long productId,
+            @Param("productId") String productId,
             @Param("quantity") int quantity);
 
-    void deleteByIdCartIdAndIdProductId(UUID cartId, Long productId);
+    void deleteByIdCartIdAndIdProductId(UUID cartId, String productId);
 
     void deleteByIdCartId(UUID cartId);
 }
