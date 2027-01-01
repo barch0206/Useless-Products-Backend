@@ -22,7 +22,7 @@ public class ClippingService {
 
     @Transactional(readOnly = true)
     public List<ClippingResponse> getClippings(UUID userId) {
-        return clippingRepository.findByCreatedBy(userId).stream()
+        return clippingRepository.findTop20ByCreatedByOrderByCreatedAtDescIdDesc(userId).stream()
                 .map(ClippingResponse::from)
                 .toList();
     }
