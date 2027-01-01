@@ -32,7 +32,7 @@ class CartControllerTest {
     @Test
     void cartIsScopedToAuthenticatedJwtSubject() {
         UUID userId = UUID.randomUUID();
-        CartResponse response = new CartResponse(UUID.randomUUID(), List.of(), 0);
+        CartResponse response = new CartResponse(UUID.randomUUID(), List.of(), 0, 0);
         when(cartService.getCart(userId)).thenReturn(response);
 
         org.assertj.core.api.Assertions.assertThat(cartController.getCart(jwt(userId))).isEqualTo(response);
@@ -44,7 +44,7 @@ class CartControllerTest {
     void quantityUpdateUsesAuthenticatedUserAndRequestedProduct() {
         UUID userId = UUID.randomUUID();
         UUID cartId = UUID.randomUUID();
-        when(cartService.setItemQuantity(userId, "product-42", 3)).thenReturn(new CartResponse(cartId, List.of(), 0));
+        when(cartService.setItemQuantity(userId, "product-42", 3)).thenReturn(new CartResponse(cartId, List.of(), 0, 0));
 
         cartController.setItemQuantity(jwt(userId), "product-42", new CartItemRequest(3));
 

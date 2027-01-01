@@ -79,14 +79,14 @@ public class CartService {
         }
 
         List<Long> productIds = cartItems.stream()
-            .map(item -> item.getId().getProductId())
-            .filter(CartService::isProductId)
-            .map(CartService::parseProductId)
+                .map(item -> item.getId().getProductId())
+                .filter(CartService::isProductId)
+                .map(CartService::parseProductId)
                 .toList();
         Map<Long, Product> products = productIds.isEmpty()
-            ? Map.of()
-            : productRepository.findAllByIdInOrderByIdForUpdate(productIds).stream()
-                .collect(Collectors.toMap(Product::getId, Function.identity()));
+                ? Map.of()
+                : productRepository.findAllByIdInOrderByIdForUpdate(productIds).stream()
+                        .collect(Collectors.toMap(Product::getId, Function.identity()));
 
         List<CheckoutItemResponse> results = new ArrayList<>();
         long totalRefundAmountCents = 0;
@@ -150,33 +150,38 @@ public class CartService {
     private CartResponse buildCartResponse(Cart cart) {
         List<CartItem> items = cartItemRepository.findByIdCartIdOrderByIdProductIdAsc(cart.getId());
         if (items.isEmpty()) {
-            return new CartResponse(cart.getId(), List.of(), 0);
+            return new CartResponse(cart.getId(), List.of(), 0, 9999899);
         }
 
         List<Long> productIds = items.stream()
-            .map(item -> item.getId().getProductId())
-            .filter(CartService::isProductId)
-            .map(CartService::parseProductId)
-            .distinct()
-            .toList();
+                .map(item -> item.getId().getProductId())
+                .filter(CartService::isProductId)
+                .map(CartService::parseProductId)
+                .distinct()
+                .toList();
         Map<Long, Product> products = productIds.isEmpty()
-            ? Map.of()
-            : productRepository.findAllById(productIds).stream()
-                .collect(Collectors.toMap(Product::getId, Function.identity()));
+                ? Map.of()
+                : productRepository.findAllById(productIds).stream()
+                        .collect(Collectors.toMap(Product::getId, Function.identity()));
         List<CartItemResponse> responseItems = new ArrayList<>();
-        long totalPriceCents = 0;
+        long totalPriceCents = 0, smallCartFee = 0;
         for (CartItem item : items) {
-                String itemId = item.getId().getProductId();
-                Product product = isProductId(itemId) ? products.get(parseProductId(itemId)) : null;
-                CartItemResponse responseItem = product == null
+            String itemId = item.getId().getProductId();
+            Product product = isProductId(itemId) ? products.get(parseProductId(itemId)) : null;
+            CartItemResponse responseItem = product == null
                     ? (isProductId(itemId)
-                        ? throwMissingProduct()
-                        : CartItemResponse.forNonProduct(item))
+                            ? throwMissingProduct()
+                            : CartItemResponse.forNonProduct(item))
                     : CartItemResponse.from(item, product);
             responseItems.add(responseItem);
             totalPriceCents = Math.addExact(totalPriceCents, responseItem.lineTotalCents());
+            if (totalPriceCents >= 15000)
+                smallCartFee = 0;
+            else
+                smallCartFee = 9999899;
+
         }
-        return new CartResponse(cart.getId(), responseItems, totalPriceCents);
+        return new CartResponse(cart.getId(), responseItems, totalPriceCents, smallCartFee);
     }
 
     private static boolean isProductId(String itemId) {
