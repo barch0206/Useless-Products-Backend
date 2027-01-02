@@ -37,8 +37,8 @@ public class UserAccount {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    @Column(name = "user_role", nullable = true)
-    private String userRole;
+    @Column(name = "user_role")
+    private String userRole = "USER";
 
     protected UserAccount() {
     }
