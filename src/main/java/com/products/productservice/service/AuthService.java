@@ -136,7 +136,7 @@ public class AuthService {
 
     private AuthResponse authResponse(UserAccount user, String refreshToken) {
         return new AuthResponse(
-                tokenService.createAccessToken(user.getId()),
+                tokenService.createAccessToken(user.getId(), user.getUserRole()),
                 refreshToken,
                 "Bearer",
                 tokenService.accessTokenTtlSeconds(),

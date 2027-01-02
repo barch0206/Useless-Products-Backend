@@ -35,10 +35,11 @@ class AuthTokenServiceTest {
                 .build();
         UUID userId = UUID.randomUUID();
 
-        var decoded = decoder.decode(tokenService.createAccessToken(userId));
+        var decoded = decoder.decode(tokenService.createAccessToken(userId, "admin"));
 
         assertThat(decoded.getIssuer().toString()).isEqualTo(AuthTokenService.ISSUER);
         assertThat(decoded.getSubject()).isEqualTo(userId.toString());
+        assertThat(decoded.getClaimAsStringList("roles")).containsExactly("ADMIN");
         assertThat(decoded.getExpiresAt()).isAfter(Instant.now());
         assertThat(tokenService.accessTokenTtlSeconds()).isEqualTo(900);
     }

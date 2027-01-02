@@ -21,8 +21,8 @@ public class ClippingService {
     }
 
     @Transactional(readOnly = true)
-    public List<ClippingResponse> getClippings(UUID userId) {
-        return clippingRepository.findTop20ByCreatedByOrderByCreatedAtDescIdDesc(userId).stream()
+    public List<ClippingResponse> getClippings(UUID userId, int offset, int limit) {
+        return clippingRepository.findByCreatedByOrderByCreatedAtDescIdDesc(userId, limit, offset).stream()
                 .map(ClippingResponse::from)
                 .toList();
     }

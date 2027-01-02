@@ -37,6 +37,9 @@ public class UserAccount {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "user_role")
+    private String userRole = "USER";
+
     protected UserAccount() {
     }
 
@@ -73,6 +76,10 @@ public class UserAccount {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public String getUserRole() {
+        return userRole;
     }
 
     public Instant getEmailVerifiedAt() {

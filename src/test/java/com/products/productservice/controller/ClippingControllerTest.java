@@ -1,6 +1,7 @@
 package com.products.productservice.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.products.productservice.model.ClippingRequest;
 import com.products.productservice.model.ClippingResponse;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.server.ResponseStatusException;
 
 class ClippingControllerTest {
 
@@ -31,8 +33,22 @@ class ClippingControllerTest {
                 new ClippingResponse(1L, Instant.now(), "article", "saved"));
         clippingService.clippings = clippings;
 
-        assertThat(clippingController.getClippings(jwt(userId))).isEqualTo(clippings);
+        assertThat(clippingController.getClippings(jwt(userId), 10, 5)).isEqualTo(clippings);
         assertThat(clippingService.userId).isEqualTo(userId);
+        assertThat(clippingService.offset).isEqualTo(10);
+        assertThat(clippingService.limit).isEqualTo(5);
+    }
+
+    @Test
+    void getClippingsRejectsInvalidPagination() {
+        UUID userId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> clippingController.getClippings(jwt(userId), -1, 5))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
+                        assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> clippingController.getClippings(jwt(userId), 0, 0))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
+                        assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
     @Test
@@ -85,6 +101,8 @@ class ClippingControllerTest {
 
         private List<ClippingResponse> clippings = List.of();
         private UUID userId;
+        private int offset;
+        private int limit;
         private Long clippingId;
         private ClippingRequest request;
 
@@ -93,8 +111,10 @@ class ClippingControllerTest {
         }
 
         @Override
-        public List<ClippingResponse> getClippings(UUID userId) {
+        public List<ClippingResponse> getClippings(UUID userId, int offset, int limit) {
             this.userId = userId;
+            this.offset = offset;
+            this.limit = limit;
             return clippings;
         }
 

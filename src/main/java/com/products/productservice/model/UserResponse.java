@@ -8,7 +8,9 @@ public record UserResponse(
         String email,
         String displayName,
         Instant emailVerifiedAt,
-        Instant createdAt) {
+        Instant createdAt,
+        String userRole
+    ) {
 
     public static UserResponse from(UserAccount user) {
         return new UserResponse(
@@ -16,6 +18,8 @@ public record UserResponse(
                 user.getEmail(),
                 user.getDisplayName(),
                 user.getEmailVerifiedAt(),
-                user.getCreatedAt());
+                user.getCreatedAt(),
+                user.getUserRole()
+            );
     }
 }
