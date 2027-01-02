@@ -17,8 +17,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -32,8 +34,20 @@ public class ClippingController {
     }
 
     @GetMapping("/clippings")
-    public List<ClippingResponse> getClippings(@AuthenticationPrincipal Jwt jwt) {
-        return clippingService.getClippings(currentUserId(jwt));
+    public List<ClippingResponse> getClippings(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(name = "offset", defaultValue = "0") int offset,
+            @RequestParam(name = "limit", defaultValue = "20") int limit) {
+        if (limit > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit is too high. Maximum allowed is 20.");
+        }
+        if (limit <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be greater than 0.");
+        }
+        if (offset < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offset cannot be negative.");
+        }
+        return clippingService.getClippings(currentUserId(jwt), offset, limit);
     }
 
     @PostMapping("/clippings")

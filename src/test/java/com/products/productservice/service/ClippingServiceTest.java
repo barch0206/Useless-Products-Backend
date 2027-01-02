@@ -38,19 +38,19 @@ class ClippingServiceTest {
     }
 
     @Test
-    void getClippingsReturnsUserScopedRecordsFromNewestTwentyQuery() {
+    void getClippingsReturnsUserScopedRecordsFromNewestFirstPage() {
         UUID userId = UUID.randomUUID();
         Clipping first = new Clipping(userId, "article", "first");
         Clipping second = new Clipping(userId, "quote", "second");
-        when(clippingRepository.findTop20ByCreatedByOrderByCreatedAtDescIdDesc(userId))
+        when(clippingRepository.findByCreatedByOrderByCreatedAtDescIdDesc(userId, 5, 10))
                 .thenReturn(List.of(first, second));
 
-        List<ClippingResponse> response = clippingService.getClippings(userId);
+        List<ClippingResponse> response = clippingService.getClippings(userId, 10, 5);
 
         assertThat(response)
                 .extracting(ClippingResponse::content)
                 .containsExactly("first", "second");
-        verify(clippingRepository).findTop20ByCreatedByOrderByCreatedAtDescIdDesc(userId);
+        verify(clippingRepository).findByCreatedByOrderByCreatedAtDescIdDesc(userId, 5, 10);
     }
 
     @Test
